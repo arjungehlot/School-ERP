@@ -56,7 +56,7 @@ export default function Header({ collapsed, onToggle, onMobile }) {
     { label: 'Mark Attendance', icon: CalendarCheck, to: '/attendance?tab=student' }, { label: 'New Admission', icon: FileText, to: '/students?tab=admissions&vc=admissions&new=1' }, { label: 'Add Employee', icon: Users, to: '/hr?tab=all&vc=employees&new=1' },
   ]
   return (
-    <header className="no-print relative z-20 flex h-12 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3" ref={ref}>
+    <header className="no-print relative z-20 flex h-12 shrink-0 items-center gap-3 border-b border-slate-200 bg-gradient-to-r from-white via-white to-brand-50/60 px-3" ref={ref}>
       <button onClick={onMobile} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 md:hidden"><Menu size={18} /></button>
       <button onClick={onToggle} className="hidden rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 md:block" title="Toggle sidebar">{collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</button>
       <div className="hidden sm:block"><Breadcrumbs /></div>

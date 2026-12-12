@@ -3,7 +3,10 @@
 @tailwind components;
 @tailwind utilities;
 
-html, body, #root { height: 100%; }
+html, body, #root { height: 100%; margin: 0; }
+html, body { overflow: hidden; }
+.hide-scroll { scrollbar-width: none; }
+.hide-scroll::-webkit-scrollbar { display: none; }
 body { @apply bg-[#f4f6f9] text-slate-700 antialiased text-base; font-family: 'Inter Variable', Inter, system-ui, sans-serif; }
 * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
 ::-webkit-scrollbar { width: 7px; height: 7px; }

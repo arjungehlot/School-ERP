@@ -24,7 +24,7 @@ export default function PrintSheet({ open, onClose, title = 'Print preview', fil
   const pdf = async () => { setBusy(true); try { await exportPdf(ref.current, filename); toast.success('PDF downloaded') } catch (e) { toast.error('PDF export failed: ' + e.message) } setBusy(false) }
   return (
     <>
-      <div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 no-print">
+      {createPortal(<div className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4 no-print">
         <div className="w-full rounded-2xl bg-slate-100 shadow-pop" style={{ maxWidth: width + 48 }}>
           <div className="sticky top-0 z-10 flex items-center justify-between rounded-t-2xl border-b border-slate-200 bg-white px-4 py-2.5">
             <h3 className="text-sm font-semibold text-navy-800">{title}</h3>
@@ -32,7 +32,7 @@ export default function PrintSheet({ open, onClose, title = 'Print preview', fil
           </div>
           <div className="p-4"><div ref={ref} className="mx-auto bg-white shadow-soft" style={{ width }}>{children}</div></div>
         </div>
-      </div>
+      </div>, document.body)}
       {createPortal(<div className="print-area print-only">{children}</div>, document.body)}
     </>
   )

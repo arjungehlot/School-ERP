@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { AlertTriangle } from 'lucide-react'
+import { createPortal } from 'react-dom'
 export default function ConfirmDialog({ open, title = 'Are you sure?', message, confirmLabel = 'Delete', tone = 'danger', onConfirm, onCancel }) {
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 no-print">
@@ -18,6 +19,7 @@ export default function ConfirmDialog({ open, title = 'Are you sure?', message, 
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   )
 }

@@ -18,7 +18,7 @@ export default function Profiles() {
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">{list.slice(0, lim).map((s) => (
         <button key={s.id} onClick={() => setSel(s)} className="card flex items-center gap-2.5 p-2.5 text-left transition hover:-translate-y-0.5 hover:shadow-md"><Avatar name={s.name} src={s.photo} size={38} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-800">{s.name}</p><p className="truncate text-[11px] text-slate-400">{s.admissionNo} · {cm[s.classId] ? clsLabel(cm[s.classId]) : ''}</p></div><StatusBadge value={s.status} /></button>))}</div>
       {list.length > lim && <div className="text-center"><button className="btn-ghost" onClick={() => setLim(lim + 24)}>Load more</button></div>}
-      <RightDrawer open={!!sel} onClose={() => setSel(null)} title="Student Profile" subtitle={sel?.name} recordId={sel?.admissionNo} width={560}>{sel && <StudentProfile student={db.students.find((x) => x.id === sel.id) || sel} />}</RightDrawer>
+      <RightDrawer open={!!sel} onClose={() => setSel(null)} title="Student Profile" subtitle={sel?.name} recordId={sel?.admissionNo} width={760}>{sel && <StudentProfile student={db.students.find((x) => x.id === sel.id) || sel} />}</RightDrawer>
     </div>
   )
 }

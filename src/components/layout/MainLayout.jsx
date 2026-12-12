@@ -12,7 +12,7 @@ export default function MainLayout() {
   useEffect(() => { const h = () => toast.error('Browser storage is full. Download a JSON backup from Settings and clear old data.'); window.addEventListener('erp-storage-error', h); return () => window.removeEventListener('erp-storage-error', h) }, [])
   useEffect(() => { document.getElementById('main-scroll')?.scrollTo(0, 0) }, [pathname])
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="flex h-dvh overflow-hidden">
       <Sidebar collapsed={collapsed} mobileOpen={mobile} onClose={() => setMobile(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Header collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} onMobile={() => setMobile(true)} />

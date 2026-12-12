@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { Plus, User, Users, MapPin, GraduationCap, Phone, Wallet, Bus, FileText, Info, Briefcase, CalendarDays, Clock, ShieldCheck, Mail, ClipboardList, Activity } from 'lucide-react'
+import Avatar from './Avatar'
 import { toast } from 'sonner'
 import DataTable from './DataTable'
 import RightDrawer from './RightDrawer'
@@ -22,13 +23,64 @@ export function displayValue(f, v, db) {
   return String(v)
 }
 
-export function ActivityTimeline({ entity, entityId }) {
-  const logs = useCollection('auditLogs').filter((l) => l.entity === entity && l.entityId === entityId).slice(0, 12)
+export function ActivityTimeline({ entity, entityId, limit = 12 }) {
+  const logs = useCollection('auditLogs').filter((l) => l.entity === entity && l.entityId === entityId).slice(0, limit)
   if (!logs.length) return <p className="text-xs text-slate-400">No activity recorded yet.</p>
   return (
     <ol className="relative ml-1.5 space-y-2 border-l border-slate-200 pl-4">
       {logs.map((l) => (<li key={l.id} className="relative"><span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-brand-500" /><p className="text-xs font-medium text-slate-700">{l.action} <span className="font-normal text-slate-500">· {l.label}</span></p><p className="text-[11px] text-slate-400">{l.user} · {new Date(l.ts).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</p></li>))}
     </ol>
+  )
+}
+
+
+const SEC_ICON = [[/applicant|student|personal|basic|employee|profile/i, User], [/parent|guardian|family|emergency/i, Users], [/address|location/i, MapPin], [/academic|class|exam|subject/i, GraduationCap], [/contact/i, Phone],
+  [/fee|payment|salary|bank|amount|finance|billing|payroll/i, Wallet], [/transport|vehicle|route|bus|driver/i, Bus], [/document|attachment/i, FileText], [/employment|job|work|professional/i, Briefcase],
+  [/date|schedule|time|period/i, CalendarDays], [/insurance|license|permit|compliance|status/i, ShieldCheck], [/remark|note|message|content|description/i, ClipboardList]]
+const secIcon = (n) => (SEC_ICON.find(([re]) => re.test(n)) || [, Info])[1]
+const isLong = (f) => f.type === 'textarea'
+
+// Professional read-only view used by every CRUD drawer: hero card + one card per section + activity.
+export function RecordView({ cur, sections, db, collection, name, extra }) {
+  const all = sections.flatMap((x) => x.items)
+  const photoF = all.find((f) => f.type === 'photo')
+  const titleF = all.find((f) => /^(name|busNumber|title|studentName|applicantName|employeeName|routeName|busNumber|vehicleName|className|subject|examName|headName|label)$/i.test(f.name)) || all.find((f) => (!f.type || f.type === 'text') && /name|title/i.test(f.name)) || all.find((f) => !f.type || f.type === 'text')
+  const statusF = all.find((f) => f.name === 'status') || all.find((f) => f.badge)
+  const idF = all.find((f) => /(no|number|code|id)$/i.test(f.name) && f !== titleF && (!f.type || f.type === 'text'))
+  const title = titleF ? (cur[titleF.name] || name) : name
+  const chips = all.filter((f) => f !== titleF && f !== statusF && f !== idF && f.type !== 'photo' && !isLong(f) && cur[f.name] !== undefined && cur[f.name] !== '' && (f.currency || f.type === 'date' || f.type === 'select')).slice(0, 3)
+  const link = (f, v) => {
+    if (v === undefined || v === '' || v === null) return displayValue(f, v, db)
+    if (f.type === 'email' || /email/i.test(f.name)) return <a className="inline-flex items-center gap-1 text-brand-700 hover:underline" href={`mailto:${v}`}><Mail size={12} />{v}</a>
+    if (f.type === 'tel' || /mobile|phone/i.test(f.name)) return <a className="inline-flex items-center gap-1 text-brand-700 hover:underline" href={`tel:${v}`}><Phone size={12} />{v}</a>
+    return displayValue(f, v, db)
+  }
+  const Head = ({ children }) => <h3 className="mb-2 flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">{children}</h3>
+  return (
+    <div className="space-y-2.5">
+      <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
+        <Avatar name={String(title)} src={photoF ? cur[photoF.name] : undefined} size={40} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-semibold leading-tight text-slate-900">{String(title)}</p>
+          <p className="mt-0.5 truncate text-xs text-slate-500">{idF && cur[idF.name] ? `${idF.label}: ${cur[idF.name]}` : name}</p>
+        </div>
+        {statusF && cur[statusF.name] && <StatusBadge value={cur[statusF.name]} />}
+      </div>
+      <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+        {sections.map((sec) => { const Icon = secIcon(sec.name); const items = sec.items.filter((f) => f.type !== 'photo'); if (!items.length) return null; return (
+          <section key={sec.name} className="px-3.5 py-3">
+            <Head><Icon size={12} className="text-slate-400" />{sec.name}</Head>
+            <dl className="grid grid-cols-3 gap-x-4 gap-y-2.5">{items.map((f) => (
+              <div key={f.name} className={`min-w-0 ${isLong(f) ? 'col-span-3' : ''}`}>
+                <dt className="truncate text-[10.5px] text-slate-400">{f.label}</dt>
+                <dd className="mt-px break-words text-[12.5px] font-medium text-slate-800">{link(f, cur[f.name])}</dd>
+              </div>))}
+            </dl>
+          </section>) })}
+        {extra && <div className="px-3.5 py-3 [&_h3]:mb-2 [&_h3]:text-[10.5px] [&_h3]:font-semibold [&_h3]:uppercase [&_h3]:tracking-wider [&_h3]:text-slate-500 [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1 [&_th]:font-medium [&_th]:text-slate-400 [&_tr]:border-b [&_tr]:border-slate-100">{extra}</div>}
+        <section className="px-3.5 py-3"><Head><Activity size={12} className="text-slate-400" />Activity</Head><ActivityTimeline entity={collection} entityId={cur.id} limit={3} /></section>
+      </div>
+    </div>
   )
 }
 
@@ -102,21 +154,14 @@ export default function CrudPage({
         toolbar={<>{toolbar}{canAdd && <button className="btn-primary" onClick={() => open('add')}><Plus size={14} />{addLabel || `Add ${name}`}</button>}</>}
         emptyAction={canAdd && <button className="btn-primary" onClick={() => open('add')}><Plus size={14} />{addLabel || `Add ${name}`}</button>}
       />
-      <RightDrawer open={!!drawer} onClose={close} width={drawerWidth || 540}
+      <RightDrawer open={!!drawer} onClose={close} width={isView ? Math.max(drawerWidth || 540, 680) : (drawerWidth || 540)}
         title={drawer?.mode === 'add' ? `Add ${name}` : isView ? (viewTitle ? viewTitle(cur) : `${name} Details`) : `Edit ${name}`}
         subtitle={isView || drawer?.mode === 'edit' ? subtitleFn?.(cur) : `Fill in the details below. * = required`} recordId={cur?.[idLabel] || (drawer?.mode === 'add' ? 'NEW' : '')}
         footer={isView ? (<><button className="btn-ghost" onClick={close}>Close</button>{canEdit && <button className="btn-primary" onClick={() => open('edit', cur)}>Edit</button>}</>) : (<><button className="btn-ghost" onClick={close}>Cancel</button>{drawer?.mode === 'add' && <button type="submit" form="crud-form" className="btn-ghost" onClick={() => (saveMode.current = 'again')}>Save &amp; Add Another</button>}<button type="submit" form="crud-form" className="btn-primary" onClick={() => (saveMode.current = 'close')}>Save</button></>)}>
         {drawer && !isView && <CrudForm key={drawer.key} fields={fields} defaultValues={initial} onSubmit={onSubmit} mode={drawer.mode} />}
         {drawer && isView && cur && (
-          <div className="space-y-4">
-            {renderView ? renderView(cur, { db, close }) : null}
-            {!replaceView && sections.map((s) => (
-              <section key={s.name}>
-                <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-brand-700">{s.name}</h3>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-slate-50/70 p-3">{s.items.filter((f) => f.type !== 'photo').map((f) => (<div key={f.name} className={f.type === 'textarea' ? 'col-span-2' : ''}><dt className="text-[10.5px] uppercase tracking-wide text-slate-400">{f.label}</dt><dd className="text-sm text-slate-800">{displayValue(f, cur[f.name], db)}</dd></div>))}</dl>
-              </section>
-            ))}
-            <section><h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-brand-700">Activity timeline</h3><ActivityTimeline entity={collection} entityId={cur.id} /></section>
+          <div className="space-y-3">
+            {replaceView ? (renderView ? renderView(cur, { db, close }) : null) : <RecordView cur={{ ...drawer.row, ...cur }} sections={sections} db={db} collection={collection} name={name} extra={renderView ? renderView(cur, { db, close }) : null} />}
           </div>
         )}
       </RightDrawer>
