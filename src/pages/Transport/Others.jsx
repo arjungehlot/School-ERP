@@ -1,0 +1,31 @@
+import { useMemo } from 'react'
+import CrudPage from '../../components/common/CrudPage'
+import DataTable from '../../components/common/DataTable'
+import { useDb, today } from '../../services/dataService'
+import { activeAssignments, occupancy } from '../../services/transportService'
+import { daysFromToday, sum } from '../../utils/format'
+
+const vehField = { name: 'vehicleId', label: 'Vehicle', type: 'select', ref: 'vehicles', optLabel: (v) => `${v.busNumber} (${v.registrationNumber})`, required: true, section: 'Vehicle' }
+export default function Others({ kind }) {
+  const db = useDb(['vehicles', 'routes', 'drivers', 'transportAssignments', 'maintenance'])
+  const vm = Object.fromEntries(db.vehicles.map((v) => [v.id, v.busNumber]))
+  if (kind === 'maintenance') return <CrudPage module="transport" title="Maintenance" singular="Maintenance Record" collection="maintenance" exportName="maintenance" dateField="serviceDate" expandKey="description" defaultSort={{ id: 'serviceDate', desc: true }}
+    transform={(rows) => rows.map((m) => ({ ...m, vehicle: vm[m.vehicleId], dueIn: daysFromToday(m.nextServiceDate) }))}
+    columns={[{ key: 'vehicle', label: 'Vehicle' }, { key: 'serviceDate', label: 'Service Date', type: 'date' }, { key: 'type', label: 'Maintenance Type' }, { key: 'description', label: 'Description', type: 'truncate', width: 200 }, { key: 'cost', label: 'Cost', type: 'currency' }, { key: 'nextServiceDate', label: 'Next Service', type: 'date' }, { key: 'dueIn', label: 'Due In (days)', type: 'number', render: (r) => <span className={r.dueIn < 0 ? 'font-semibold text-rose-600' : r.dueIn <= 30 ? 'font-semibold text-amber-600' : ''}>{r.dueIn}</span> }]}
+    filters={[{ key: 'vehicle', label: 'Vehicle' }, { key: 'type', label: 'Type' }]}
+    fields={[vehField, { name: 'serviceDate', label: 'Service Date', type: 'date', default: () => today(), required: true, section: 'Service' }, { name: 'type', label: 'Maintenance Type', type: 'select', options: ['Periodic Service', 'Tyre Replacement', 'Brake Service', 'Engine Repair', 'AC / Electrical', 'Body Work', 'Other'], required: true, section: 'Service' }, { name: 'cost', label: 'Cost (₹)', type: 'number', min: 0, required: true, section: 'Service' }, { name: 'nextServiceDate', label: 'Next Service Date', type: 'date', section: 'Service', validate: (v, d) => (v && v <= d.serviceDate ? 'Must be after service date' : '') }, { name: 'description', label: 'Description', type: 'textarea', section: 'Service' }]} />
+  if (kind === 'fuel') return <CrudPage module="transport" title="Fuel Records" singular="Fuel Record" collection="fuelRecords" exportName="fuel-records" dateField="date" defaultSort={{ id: 'date', desc: true }}
+    transform={(rows) => rows.map((m) => ({ ...m, vehicle: vm[m.vehicleId], rate: m.quantity ? Math.round((m.amount / m.quantity) * 100) / 100 : 0 }))}
+    columns={[{ key: 'date', label: 'Date', type: 'date' }, { key: 'vehicle', label: 'Vehicle' }, { key: 'quantity', label: 'Fuel (L)', type: 'number' }, { key: 'rate', label: '₹ / L', type: 'number' }, { key: 'amount', label: 'Amount', type: 'currency' }, { key: 'odometer', label: 'Odometer (km)', type: 'number' }, { key: 'station', label: 'Fuel Station' }]}
+    filters={[{ key: 'vehicle', label: 'Vehicle' }, { key: 'station', label: 'Station' }]}
+    fields={[vehField, { name: 'date', label: 'Date', type: 'date', default: () => today(), required: true, section: 'Fuel' }, { name: 'quantity', label: 'Fuel Quantity (L)', type: 'number', min: 1, required: true, section: 'Fuel' }, { name: 'amount', label: 'Amount (₹)', type: 'number', min: 1, required: true, section: 'Fuel' }, { name: 'odometer', label: 'Odometer Reading (km)', type: 'number', min: 0, required: true, section: 'Fuel' }, { name: 'station', label: 'Fuel Station', section: 'Fuel' }]} />
+  if (kind === 'fees') {
+    const rows = db.routes.map((r) => { const n = activeAssignments().filter((a) => a.routeId === r.id); const bus = db.vehicles.find((v) => v.id === r.busId); return { id: r.id, route: r.name, bus: bus?.busNumber || '—', students: n.length, capacity: bus?.seatingCapacity || 0, routeFee: r.monthlyFee, monthly: sum(n, (a) => a.fee), annual: sum(n, (a) => a.fee) * 12 } })
+    return <DataTable data={rows} selectable={false} exportName="transport-fees" columns={[{ key: 'route', label: 'Route' }, { key: 'bus', label: 'Bus' }, { key: 'students', label: 'Students', type: 'number' }, { key: 'capacity', label: 'Capacity', type: 'number' }, { key: 'routeFee', label: 'Base Route Fee', type: 'currency' }, { key: 'monthly', label: 'Monthly Transport Fee', type: 'currency' }, { key: 'annual', label: 'Annual (×12)', type: 'currency' }]} toolbar={<span className="rounded-lg bg-brand-50 px-2 py-1 text-xs font-semibold text-brand-700">Annual transport revenue ₹{sum(rows, (r) => r.annual).toLocaleString('en-IN')}</span>} />
+  }
+  const docs = []
+  db.vehicles.forEach((v) => [['Insurance', v.insuranceExpiry], ['Fitness Certificate', v.fitnessExpiry], ['Permit', v.permitExpiry], ['Pollution Certificate', v.pollutionExpiry]].forEach(([t, d]) => docs.push({ id: v.id + t, holder: v.busNumber, kind: 'Vehicle', docType: t, expiry: d, days: daysFromToday(d) })))
+  db.drivers.forEach((d) => docs.push({ id: d.id + 'lic', holder: d.name, kind: 'Driver', docType: 'Driving License', expiry: d.licenseExpiry, days: daysFromToday(d.licenseExpiry) }))
+  return <DataTable data={docs.map((d) => ({ ...d, status: d.days < 0 ? 'Expired' : d.days <= 30 ? 'Expiring' : 'Valid' }))} selectable={false} exportName="transport-documents" defaultSort={{ id: 'days', desc: false }} filters={[{ key: 'kind', label: 'Holder Type' }, { key: 'docType', label: 'Document' }, { key: 'status', label: 'Status' }]}
+    columns={[{ key: 'kind', label: 'Type' }, { key: 'holder', label: 'Vehicle / Driver' }, { key: 'docType', label: 'Document' }, { key: 'expiry', label: 'Expiry Date', type: 'date' }, { key: 'days', label: 'Days Left', type: 'number' }, { key: 'status', label: 'Status', render: (r) => <span className={`rounded-full px-2 py-[1px] text-[11px] font-medium ring-1 ring-inset ${r.status === 'Expired' ? 'bg-rose-50 text-rose-700 ring-rose-200' : r.status === 'Expiring' ? 'bg-amber-50 text-amber-700 ring-amber-200' : 'bg-emerald-50 text-emerald-700 ring-emerald-200'}`}>{r.status}</span> }]} />
+}
